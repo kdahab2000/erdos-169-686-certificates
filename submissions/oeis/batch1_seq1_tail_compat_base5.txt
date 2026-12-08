@@ -1,69 +1,48 @@
 NAME
-Number of positive integers a <= 5^L outside 1 + K_5 that create no 5-term arithmetic progression with a as first term and four terms in the tail {1+x: x >= 5^L, all base-5 digits of x in {0,1,2,3}}.
+Number of positive integers m <= 5^n outside 1 + K_5 that create no 5-term arithmetic progression with m as first term and four terms in the tail {1+x: x >= 5^n, all base-5 digits of x in {0,1,2,3}}.
 
 DATA
-0, 0, 0, 0, 0, 2, 28, 260, 1994
+0, 0, 0, 0, 0, 2, 28, 260, 1994, 13662, 86908, 524702, 3048432, 17202006, 94897438, 514244742, 2747110018, 14506507532, 75885657392, 393915616476, 2031815110106, 10425120853120, 53257940500788, 271090679627318, 1375739738967882, 6964157013083776
 
 OFFSET
 1,6
 
 COMMENTS
-K_5 consists of nonnegative integers whose base-5 digits are in {0,1,2,3}. Exact carry-automaton enumeration, with individual tail checks at L=9. Tail compatibility does not mean that a can be added without head removals.
+K_5 consists of nonnegative integers whose base-5 digits are in {0,1,2,3}. The determinized base-5 carry automaton has 21 reachable states, yielding the rational generating function and order-8 linear recurrence below. Tail compatibility does not mean that m can be added without head removals; for n=6..9, exact rational dual certificates prove that no subset of these candidates yields a positive net reciprocal-sum gain when the tail >= 1 + 5^n is held fixed.
+
+FORMULA
+G.f.: 2*x^6*(1 - x) / ((1 - 4*x)*(1 - 5*x)*(1 - 6*x + 6*x^2 + 7*x^3 + 5*x^4 - 2*x^5 - 2*x^6)).
+a(n) = 15*a(n-1) - 80*a(n-2) + 167*a(n-3) - 62*a(n-4) - 93*a(n-5) - 116*a(n-6) + 22*a(n-7) + 40*a(n-8) for n >= 9.
 
 EXAMPLE
-For L=6 the two values are 3380 and 8340.
+For n=6, the two values of m are 3380 and 8340.
 
 PROG
 (Python)
-from functools import lru_cache
-
-@lru_cache(None)
-def _step(states, digit):
-    return tuple(sorted({tuple(v//5 for v in values)
-                         for carries in states for d in range(5)
-                         for values in [tuple(c+digit+j*d for j,c in enumerate(carries,1))]
-                         if all(v%5 < 4 for v in values)}))
-
-@lru_cache(None)
-def _tail_possible(states):
-    pending = [(c,0) for c in states]
-    seen = set(pending)
-    for carries,mask in pending:
-        if carries == (0,0,0,0) and mask == 15:
-            return True
-        for d in range(5):
-            values = tuple(c+j*d for j,c in enumerate(carries,1))
-            if any(v%5 == 4 for v in values):
-                continue
-            nxt = (tuple(v//5 for v in values), mask | sum(1<<j for j,v in enumerate(values) if v%5))
-            if nxt not in seen:
-                seen.add(nxt)
-                pending.append(nxt)
-    return False
-
-def build_tail_automaton(L):
-    """Enumerate A(L) using determinized low-digit carry transitions."""
-    if not 1 <= L <= 9:
-        raise ValueError('level cap')
-    answer = []
-    def visit(pos, states, x, place, outside):
-        if pos == L:
-            if outside and not _tail_possible(states):
-                answer.append(x+1)
-            return
-        for digit in range(5):
-            visit(pos+1, _step(states,digit), x+digit*place, place*5, outside or digit == 4)
-    visit(0, ((0,0,0,0),), 0, 1, False)
-    return sorted(answer)
-
-print(", ".join(str(len(build_tail_automaton(L))) for L in range(1,7)))
-# _Khaled Aboeldahab_, Nov 24 2026
+from functools import cache
+def tr(c, g):
+    for d in range(5):
+        u = tuple(x+g+j*d for j, x in enumerate(c, 1))
+        if all(v%5 < 4 for v in u):
+            yield tuple(v//5 for v in u), sum(1<<j for j, v in enumerate(u) if v%5)
+@cache
+def ok(S):
+    seen = {(c, 0) for c in S}
+    while new := {(c2, m|b) for c, m in seen for c2, b in tr(c, 0)} - seen:
+        seen |= new
+    return ((0, 0, 0, 0), 15) not in seen
+@cache
+def f(r, S, o=False):
+    return int(o and ok(S)) if r == 0 else sum(
+        f(r-1, frozenset(c2 for c in S for c2, _ in tr(c, g)), o or g == 4) for g in range(5))
+def a(n): return f(n, frozenset({(0, 0, 0, 0)}))
+print([a(n) for n in range(1, 27)])
 
 CROSSREFS
-Related finite reciprocal maxima: A402683 (g_3 numerators), A402684 (g_3 denominators).
+Cf. A402683 (g_3 numerators), A402684 (g_3 denominators).
 
 KEYWORD
-nonn,more
+nonn
 
 AUTHOR
 _Khaled Aboeldahab_, Nov 24 2026

@@ -33,13 +33,16 @@ class Campaign3OeisTests(unittest.TestCase):
         self.assertEqual(len(after),13)
         for path in OUT.glob('batch*.txt'):
             fields=parse(path.read_text())
-            self.assertEqual(tuple(fields),SECTIONS)
+            expected_sections=SECTIONS if 'FORMULA' in fields else tuple(s for s in SECTIONS if s!='FORMULA')
+            self.assertEqual(tuple(fields),expected_sections)
             self.assertLessEqual(len(fields['DATA']),260)
-            self.assertTrue(fields['PROG'].endswith('# _Khaled Aboeldahab_, Nov 24 2026'))
+            self.assertNotIn('# _Khaled Aboeldahab_',fields['PROG'])
             self.assertEqual(fields['AUTHOR'],'_Khaled Aboeldahab_, Nov 24 2026')
             self.assertNotIn('A??????',fields['CROSSREFS'])
+            self.assertTrue(fields['CROSSREFS'].startswith('Cf. '))
             self.assertTrue(fields['PROG'].startswith('(Python)\n'))
             self.assertNotIn('Novelty',fields['COMMENTS'])
+            self.assertNotIn('sum(1/a',fields['COMMENTS'])
 
     def test_tables_bfiles_and_matched_truncation(self):
         tables=json.loads((ROOT/'benchmarks/oeis_tables.json').read_text())['tables']
@@ -68,9 +71,12 @@ class Campaign3OeisTests(unittest.TestCase):
         self.assertFalse((OUT/'b_tail_compat_base5.txt').exists())
 
     def test_standalone_programs(self):
+        import ast
         for path in sorted(OUT.glob('batch*.txt')):
             fields=parse(path.read_text())
             run=subprocess.run([sys.executable,'-B','-c',fields['PROG'].split('\n',1)[1]],capture_output=True,text=True,timeout=10,cwd='/tmp')
             self.assertEqual(run.returncode,0,run.stderr)
-            n=6 if 'tail_compat' in path.name else 12
-            self.assertEqual(run.stdout.strip().split(', '),fields['DATA'].split(', ')[:n],path.name)
+            printed=[str(x) for x in ast.literal_eval(run.stdout.strip())]
+            n=26 if 'tail_compat' in path.name else 12
+            self.assertEqual(len(printed),n,path.name)
+            self.assertEqual(printed,fields['DATA'].split(', ')[:n],path.name)

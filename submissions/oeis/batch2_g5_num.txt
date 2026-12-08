@@ -8,7 +8,7 @@ OFFSET
 1,2
 
 COMMENTS
-g_5(n) is the maximum of sum(1/a for a in S) over all 5-term arithmetic-progression-free subsets S of {1,...,n}. Fractions are reduced. All 60 terms are backed by finite optimization proof replays. The b-file contains all 60 certified terms.
+g_5(n) is the maximum of Sum_{k in S} 1/k over all 5-term arithmetic-progression-free subsets S of {1,...,n}. Fractions are reduced. All 60 terms are backed by finite optimization proof replays. The b-file contains all 60 certified terms.
 
 EXAMPLE
 For n=1, g_5(1)=1, so a(1)=1.
@@ -16,14 +16,13 @@ For n=1, g_5(1)=1, so a(1)=1.
 PROG
 (Python)
 from fractions import Fraction
-
-def terms(n=12, k=5):
+def terms(n, k=5):
     result = []
     for N in range(1, n+1):
         best = Fraction(0)
         suffix = [Fraction(0)]*(N+2)
         for v in range(N, 0, -1):
-            suffix[v] = suffix[v+1]+Fraction(1,v)
+            suffix[v] = suffix[v+1]+Fraction(1, v)
         def search(v, chosen, score):
             nonlocal best
             if score+suffix[v] <= best:
@@ -31,19 +30,17 @@ def terms(n=12, k=5):
             if v > N:
                 best = max(best, score)
                 return
-            if not any(all(v-j*d in chosen for j in range(1,k))
-                       for d in range(1,(v-1)//(k-1)+1)):
-                search(v+1, chosen | {v}, score+Fraction(1,v))
+            if not any(all(v-j*d in chosen for j in range(1, k))
+                       for d in range(1, (v-1)//(k-1)+1)):
+                search(v+1, chosen | {v}, score+Fraction(1, v))
             search(v+1, chosen, score)
         search(1, set(), Fraction(0))
         result.append(best.numerator)
     return result
-
-print(", ".join(map(str,terms())))
-# _Khaled Aboeldahab_, Nov 24 2026
+print(terms(12))
 
 CROSSREFS
-Companion denominators sequence for g_5(n); A402682, A402683, A402684.
+Cf. A402682, A402683, A402684; companion denominators sequence for g_5(n).
 
 KEYWORD
 nonn,frac
